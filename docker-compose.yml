@@ -5,5 +5,5 @@ services:
       dockerfile: Dockerfile
     image: kaamsaathi:latest
     ports:
-      - "8080:80"
+      - "0.0.0.0:8080:80"
     restart: unless-stopped

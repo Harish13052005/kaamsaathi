@@ -63,6 +63,30 @@ Open [http://localhost:8080](http://localhost:8080). Stop the container with `Ct
 docker compose down
 ```
 
+### Access from another device on your private network
+
+Compose publishes port 8080 on all host interfaces. Start the app as above, make sure the phone or other device is on the same trusted Wi-Fi/LAN, and find the computer's LAN IPv4 address:
+
+```powershell
+Get-NetIPAddress -AddressFamily IPv4 |
+  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254*' } |
+  Select-Object InterfaceAlias, IPAddress
+```
+
+Choose the address for the connected Wi-Fi or Ethernet adapter, then open `http://<LAN-IP>:8080` on the other device (for example, `http://192.168.1.25:8080`). If Windows Firewall blocks access, an administrator can add a rule limited to the private profile and local subnet:
+
+```powershell
+New-NetFirewallRule -DisplayName "KAAMSAATHI LAN (8080)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8080 -Profile Private -RemoteAddress LocalSubnet
+```
+
+Remove that optional rule later with:
+
+```powershell
+Remove-NetFirewallRule -DisplayName "KAAMSAATHI LAN (8080)"
+```
+
+This prototype has no authentication or HTTPS. Use it only on a trusted private network; do not forward port 8080 from your router or expose it to the public internet. Wage records remain in each user's browser profile.
+
 ## Try the complete wage journey
 
 ### Guided voice or text flow
