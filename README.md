@@ -1,65 +1,99 @@
 # KAAMSAATHI — Your Voice, Your Rights
 
-KAAMSAATHI is a mobile-first prototype that helps informal workers in India organise unpaid-wage details and prepare a complaint draft. It runs entirely in the browser: there is no backend, account, paid API, government integration, or automatic complaint submission.
+KAAMSAATHI is a mobile-first worker-support prototype for India's informal workforce. Its primary journey helps a worker explain an unpaid-wage problem, collect work and payment details one question at a time, confirm the wage calculation, and prepare a complaint draft for their own review.
 
-## Features
+The app is browser-only: no account, backend, paid API, government integration, or automatic complaint submission. Complaint drafts are not legal advice and are never sent for the worker.
 
-- Guided wage report in Telugu, Hindi, or Indian English.
-- Browser speech recognition, visible transcripts, editable text answers, and spoken acknowledgements when a suitable voice is installed.
-- Wage, days worked, amount received, and estimated balance calculations with non-negative input validation.
-- Editable confirmation details, an optional worker name and work period, and a structured complaint draft.
-- Copy and download actions, plus saved recent wage records in the browser's `localStorage`.
-- A clearly labelled **Try Demo** scenario for testing the full journey.
-- Docker Compose deployment using a production Vite build served by Nginx.
+## What it can do
+
+- **Voice-first wage support:** use browser speech recognition for an initial description and each follow-up answer, with visible transcripts, editable text fields, speech acknowledgements, stop controls, and a text fallback.
+- **Multilingual interface:** switch between Telugu (`te-IN`), Hindi (`hi-IN`), and Indian English (`en-IN`).
+- **Wage tracking:** collect the employer, work type, optional work period, daily wage, days worked, and amount already received. The calculation is `daily wage × days worked − amount received`.
+- **Confirm and correct:** review and edit details before creating a complaint. Negative money amounts, invalid numbers, and non-positive or fractional work-day counts are rejected.
+- **Complaint drafts:** produce a structured draft with wage totals, copy it, or download it as a TXT file. Nothing is officially filed or shared.
+- **Saved records:** save up to 20 wage records and recent help requests in this browser's `localStorage`; view them after refreshing and reopen saved drafts.
+- **Worker-rights information:** offers general, non-legal next steps. It does not invent contacts, guarantee outcomes, or claim a complaint was filed.
+- **Sample scheme discovery:** filter a small, clearly labelled sample directory by occupation and enter a state and construction-board registration status. Results are suggestions only, not eligibility decisions. Check current rules with the linked official source; state-board information is state-specific.
+- **Connectivity and errors:** shows offline status, preserves already saved local records, explains microphone permission errors, and keeps text entry available if voice features are missing.
+- **Demo:** **Try Demo** fills sample details for the complete wage-review and complaint flow.
 
 ## Requirements
 
 - Node.js 20.19+ or 22.12+ and npm for local development.
-- Docker Engine with the Compose plugin for container deployment.
-- A modern browser. Speech features require browser support; microphone access typically requires HTTPS or `localhost`.
+- Docker Engine with Docker Compose for container deployment.
+- A modern browser. Speech features vary by browser, operating system, installed voices, device, and connection.
 
-## Local development
+No `.env` file, API key, or external runtime service is required.
+
+## Run locally
+
+From the project directory:
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (usually `http://localhost:5173`). To create and preview the production build:
+Open the Vite URL printed in the terminal (normally [http://localhost:5173](http://localhost:5173)).
+
+Run the focused calculations, speech-number parsing, intent-routing, and draft tests:
+
+```sh
+npm test
+```
+
+Create and preview a production build:
 
 ```sh
 npm run build
 npm run preview
 ```
 
-No `.env` file or API key is needed.
+## Run with Docker
 
-## Docker
-
-From the project directory, build and start the production container:
+With Docker Desktop / Docker Engine running:
 
 ```sh
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Stop it with `Ctrl+C`; to remove the stopped container, run `docker compose down`.
+Open [http://localhost:8080](http://localhost:8080). Stop the container with `Ctrl+C`; remove the stopped container with:
 
-## Try the demo
+```sh
+docker compose down
+```
 
-1. Select Telugu, Hindi, or English in the top-right language menu.
-2. Select **Try Demo**. Sample details are filled in and the app opens the editable confirmation.
-3. Check the employer, ₹700 daily wage, 12 days, and ₹2,000 received. The estimated balance is ₹6,400.
-4. Choose **Generate my complaint draft** to see the draft and save the wage record in this browser.
-5. Try **Copy complaint** or **Download TXT**, then check the saved-records card.
+## Try the complete wage journey
 
-To try the guided flow, start a new report and enter the initial note, then answer the employer, daily wage, days worked, and amount received questions. For each question you may speak or type; check the visible transcript and values before continuing.
+### Guided voice or text flow
 
-## Browser voice limitations and privacy
+1. Select Telugu, Hindi, or English.
+2. Tap the microphone and describe what happened, or type the description. If the browser recognises a scheme or general-rights question, it opens the matching support section; wage problems continue to the wage questions.
+3. Answer the employer/contractor, work type, daily wage, days worked, and amount received questions. You can speak or type each answer. For example, say: “Sita Contractors”, “construction labour”, “six hundred rupees”, “fifteen days”, and “zero received”.
+4. Read the transcript and review the confirmation. Correct any value before continuing.
+5. Select **Generate my complaint draft**. The app saves the wage entry locally and displays an unsent draft.
+6. Copy or download the draft. Open **Saved records** to revisit the wage entry and recent help requests.
 
-Speech recognition uses the browser's Web Speech API and depends on the browser, device, selected language support, microphone permission, and often an internet connection. The app requests `te-IN`, `hi-IN`, or `en-IN`; actual recognition quality and support vary. Mixed-language speech may be recognised imperfectly. A text input is available for every answer so transcripts and amounts can be corrected. Speech synthesis uses an installed matching browser voice when available; otherwise, the on-screen prompts remain available.
+The assistant speaks each wage question when a matching browser voice is available. You can stop speech or tap the microphone to interrupt; the transcript and text fields remain editable.
 
-The browser stores wage records and drafts in `localStorage`. They remain in this browser profile unless the browser's site data is cleared. Do not use a shared device for sensitive details unless you are comfortable with its local storage. **Your records stay in this browser in this prototype.** No complaint is officially submitted, and the app does not connect to any government service.
+### Demo
+
+1. Select **Try Demo** on the wage screen.
+2. The sample shows a construction worker paid ₹700 per day for 12 days, with ₹2,000 received and an estimated ₹6,400 balance.
+3. Edit any value and observe the calculation update, then generate the draft.
+
+### Wage calculation acceptance example
+
+For ₹600 per day, 15 days, and ₹0 received, the balance is **₹9,000**. Correcting the daily wage to ₹700 changes it to **₹10,500**. Both cases are covered by `npm test`.
+
+## Voice, network, and privacy limitations
+
+Speech recognition uses the browser Web Speech API. Browser support and recognition quality vary; recognition often needs an internet connection and microphone permission, and typically requires HTTPS or `localhost`. The app requests `te-IN`, `hi-IN`, or `en-IN`, but accents and mixed-language speech may be recognised imperfectly. The visible transcript and text fields let the worker correct recognition errors. Amounts are not automatically submitted. Speech synthesis is used only when the browser has a suitable voice installed; otherwise, the same prompts remain visible on screen.
+
+When offline, saved records remain available in the current browser profile, but recognition and other network-dependent browser speech services may not work. Browser site-data clearing removes local records. Avoid entering sensitive details on a shared device unless you are comfortable with its local storage.
+
+The scheme directory is a **small sample**, not a comprehensive or live eligibility service. PM-SYM information points to [maandhan.in](https://maandhan.in/); construction-worker welfare rules and benefits vary by state. Verify current requirements at the linked source and with the relevant local authority before acting.
 
 ## Screenshots
 
-Screenshots can be added here when available.
+Add current screenshots here when available.

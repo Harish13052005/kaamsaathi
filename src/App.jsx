@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-const STORAGE_KEY = 'kaamsaathi.wageRecords.v1';
-const SPEECH_LANGUAGES = {
-  te: 'te-IN',
-  hi: 'hi-IN',
-  en: 'en-IN',
-};
-
+import { SAMPLE_SCHEMES } from './data/schemes.js';
+import { makeComplaint } from './lib/complaints.js';
+import { CONVERSATION_STAGE, WAGE_QUESTIONS } from './lib/conversation.js';
+import { detectIntent } from './lib/intents.js';
+import {
+  cancelSpeech,
+  createSpeechRecognition,
+  isSpeechRecognitionSupported,
+  SPEECH_LANGUAGES,
+  speakWithBrowserVoice,
+} from './lib/speech.js';
+import {
+  loadInteractions,
+  loadWageRecords,
+  saveInteraction,
+  saveWageRecord,
+} from './lib/storage.js';
+import {
+  calculateWages,
+  formatRupees,
+  parseFormNumber,
+  parseSpokenNumber,
+} from './lib/wages.js';
 const TEXT = {
   en: {
     tagline: 'Your Voice, Your Rights',
@@ -14,10 +29,10 @@ const TEXT = {
     language: 'Choose your language',
     languageHint: 'You can change this at any time.',
     startTitle: 'Tell us about your unpaid wages',
-    startHint: 'Tap the microphone or type a short note. We will ask for the details one at a time.',
-    firstPrompt: 'Tap and tell us about your unpaid wages',
-    introPlaceholder: 'For example: I worked on a building site but have not been fully paid.',
-    startReport: 'Continue to my details',
+    startHint: 'Speak naturally about what happened. We will guide you to the right kind of support.',
+    firstPrompt: 'Tap and tell us what happened',
+    introPlaceholder: 'For example: I have not been paid, or I need help understanding a work right.',
+    startReport: 'Continue',
     demo: 'Try Demo',
     demoHint: 'Fills in sample details so you can test the whole journey.',
     transcript: 'What we heard',
@@ -38,6 +53,8 @@ const TEXT = {
     dailyWageHint: 'Enter the amount you were promised for one day of work.',
     daysWorked: 'Number of days worked',
     daysWorkedHint: 'Enter the total number of days you worked.',
+    workType: 'Type of work',
+    workTypeHint: 'What kind of work did you do?',
     received: 'Amount already received (₹)',
     receivedHint: 'Enter the total amount you have received so far.',
     textFallback: 'Type your answer',
@@ -103,10 +120,10 @@ const TEXT = {
     language: 'अपनी भाषा चुनें',
     languageHint: 'आप इसे कभी भी बदल सकते हैं।',
     startTitle: 'अपनी बकाया मज़दूरी के बारे में बताएं',
-    startHint: 'माइक्रोफ़ोन दबाकर बोलें या छोटा सा नोट लिखें। हम एक बार में एक जानकारी पूछेंगे।',
-    firstPrompt: 'माइक्रोफ़ोन दबाएं और अपनी बकाया मज़दूरी के बारे में बताएं',
-    introPlaceholder: 'उदाहरण: मैंने निर्माण स्थल पर काम किया, लेकिन मुझे पूरी मज़दूरी नहीं मिली।',
-    startReport: 'मेरी जानकारी भरें',
+    startHint: 'जो हुआ वह अपने शब्दों में बताएं। हम आपको सही सहायता तक पहुंचाएंगे।',
+    firstPrompt: 'माइक्रोफ़ोन दबाएं और बताएं कि क्या हुआ',
+    introPlaceholder: 'उदाहरण: मुझे मज़दूरी नहीं मिली या काम के अधिकार की जानकारी चाहिए।',
+    startReport: 'आगे बढ़ें',
     demo: 'डेमो देखें',
     demoHint: 'पूरी प्रक्रिया देखने के लिए नमूने की जानकारी भरता है।',
     transcript: 'हमने यह सुना',
@@ -127,6 +144,8 @@ const TEXT = {
     dailyWageHint: 'एक दिन के काम के लिए तय की गई रकम लिखें।',
     daysWorked: 'काम किए दिनों की संख्या',
     daysWorkedHint: 'आपने कुल कितने दिन काम किया?',
+    workType: 'काम का प्रकार',
+    workTypeHint: 'आपने किस तरह का काम किया?',
     received: 'अब तक मिली रकम (₹)',
     receivedHint: 'अब तक मिली कुल रकम लिखें।',
     textFallback: 'अपना जवाब लिखें',
@@ -192,10 +211,10 @@ const TEXT = {
     language: 'మీ భాషను ఎంచుకోండి',
     languageHint: 'మీరు ఎప్పుడైనా మార్చుకోవచ్చు.',
     startTitle: 'మీకు రావాల్సిన బకాయి వేతనం గురించి చెప్పండి',
-    startHint: 'మైక్రోఫోన్ నొక్కి మాట్లాడండి లేదా చిన్నగా టైప్ చేయండి. ఒక్కో వివరాన్ని విడిగా అడుగుతాం.',
-    firstPrompt: 'మైక్రోఫోన్ నొక్కి మీ బకాయి వేతనం గురించి చెప్పండి',
-    introPlaceholder: 'ఉదాహరణ: నిర్మాణ స్థలంలో పని చేశాను, కానీ పూర్తి వేతనం అందలేదు.',
-    startReport: 'నా వివరాలు కొనసాగించండి',
+    startHint: 'ఏం జరిగిందో మీ మాటల్లో చెప్పండి. మీకు సరైన సహాయానికి దారి చూపిస్తాం.',
+    firstPrompt: 'మైక్రోఫోన్ నొక్కి ఏం జరిగిందో చెప్పండి',
+    introPlaceholder: 'ఉదాహరణ: నాకు వేతనం అందలేదు లేదా పని హక్కుల గురించి తెలుసుకోవాలి.',
+    startReport: 'కొనసాగండి',
     demo: 'డెమో ప్రయత్నించండి',
     demoHint: 'మొత్తం ప్రక్రియను పరీక్షించడానికి నమూనా వివరాలు నింపుతుంది.',
     transcript: 'మేము విన్నది',
@@ -216,6 +235,8 @@ const TEXT = {
     dailyWageHint: 'ఒక రోజు పనికి మీకు వాగ్దానం చేసిన మొత్తాన్ని నమోదు చేయండి.',
     daysWorked: 'పని చేసిన రోజుల సంఖ్య',
     daysWorkedHint: 'మీరు మొత్తం ఎన్ని రోజులు పని చేశారు?',
+    workType: 'పని రకం',
+    workTypeHint: 'మీరు ఎలాంటి పని చేశారు?',
     received: 'ఇప్పటికే అందిన మొత్తం (₹)',
     receivedHint: 'ఇప్పటివరకు అందిన మొత్తం నమోదు చేయండి.',
     textFallback: 'మీ సమాధానం టైప్ చేయండి',
@@ -277,74 +298,179 @@ const TEXT = {
   },
 };
 
-const QUESTION_FIELDS = [
-  { key: 'employer', label: 'employer', hint: 'employerHint', type: 'text' },
-  { key: 'dailyWage', label: 'dailyWage', hint: 'dailyWageHint', type: 'number' },
-  { key: 'daysWorked', label: 'daysWorked', hint: 'daysWorkedHint', type: 'number' },
-  { key: 'amountReceived', label: 'received', hint: 'receivedHint', type: 'number' },
-];
-
-const NUMBER_WORDS = new Map(
-  Object.entries({
-    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
-    ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
-    seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
-    sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, lakh: 100000,
-    एक: 1, दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5, छह: 6, सात: 7, आठ: 8, नौ: 9, दस: 10,
-    ग्यारह: 11, बारह: 12, तेरह: 13, चौदह: 14, पंद्रह: 15, सोलह: 16, सत्रह: 17, अठारह: 18,
-    उन्नीस: 19, बीस: 20, तीस: 30, चालीस: 40, पचास: 50, साठ: 60, सत्तर: 70, अस्सी: 80,
-    नब्बे: 90, सौ: 100, हजार: 1000, हज़ार: 1000, लाख: 100000,
-    ఒకటి: 1, ఒక: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8,
-    తొమ్మిది: 9, పది: 10, పదకొండు: 11, పన్నెండు: 12, పదమూడు: 13, పద్నాలుగు: 14, పదిహేను: 15,
-    పదహారు: 16, పదిహేడు: 17, పద్దెనిమిది: 18, పంతొమ్మిది: 19, ఇరవై: 20, ముప్పై: 30,
-    నలభై: 40, యాభై: 50, అరవై: 60, డెబ్బై: 70, ఎనభై: 80, తొంభై: 90, వంద: 100,
-    వెయ్యి: 1000, వేలు: 1000, లక్ష: 100000,
-  }),
-);
-
-function normalizeDigits(value) {
-  return value.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
-    .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0c66));
-}
-
-function parseSpokenNumber(value) {
-  const normalized = normalizeDigits(value);
-  const digitMatch = normalized.match(/\d+(?:\.\d+)?/);
-  if (digitMatch) return digitMatch[0];
-
-  const tokens = normalized.toLocaleLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
-  let total = 0;
-  let current = 0;
-  let found = false;
-
-  for (const token of tokens) {
-    const number = NUMBER_WORDS.get(token);
-    if (number === undefined) continue;
-    found = true;
-    if (number === 100) current = Math.max(current, 1) * 100;
-    else if (number >= 1000) {
-      total += Math.max(current, 1) * number;
-      current = 0;
-    } else current += number;
-  }
-
-  return found ? String(total + current) : '';
-}
-
-function parseFormNumber(value) {
-  const normalized = normalizeDigits(value.trim()).replace(/,/g, '');
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
-  const number = Number(normalized);
-  return Number.isFinite(number) ? number : null;
-}
-
-function formatRupees(value) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2,
-  }).format(value);
-}
+const MODULE_TEXT = {
+  en: {
+    navWages: 'Wage help',
+    navRights: 'Know your rights',
+    navSchemes: 'Schemes',
+    navRecords: 'Saved records',
+    connectionOnline: 'Internet connection available',
+    connectionOffline: 'You are offline. Saved records remain available in this browser.',
+    networkSpeechError: 'Speech service is unavailable. Check your internet connection or type your answer.',
+    welcomeTitle: 'What would you like help with?',
+    welcomeHint: 'Tell us in your own words. Wage problems, work rights and welfare-scheme questions are welcome.',
+    workTypePlaceholder: 'e.g. construction labour, house cleaning',
+    rightsTitle: 'Some practical next steps',
+    rightsLead: 'General information only — not legal advice. Choose the steps that feel safe for you.',
+    rightsSteps: [
+      'Write down the dates worked, agreed wage and payments received. Keep copies of messages, receipts or work records if safe.',
+      'You may ask the employer for a written payment breakdown and the date any unpaid amount will be paid.',
+      'For help with a dispute, contact your local labour department, a worker-support organisation or a legal-aid service in your area. Check current local information independently.',
+    ],
+    rightsCaution: 'Rules and available help can differ by state and situation. No complaint has been filed.',
+    startWageReport: 'Prepare a wage complaint draft',
+    askAgain: 'Ask about something else',
+    schemesTitle: 'Explore scheme information',
+    schemesLead: 'This small sample directory is for discovery only. It does not confirm that you qualify.',
+    stateLabel: 'Your state or union territory',
+    statePlaceholder: 'Enter your state (optional)',
+    occupationLabel: 'Your kind of work',
+    occupationAny: 'Any occupation',
+    occupationConstruction: 'Construction work',
+    occupationDomestic: 'Domestic work',
+    occupationFarm: 'Farm work',
+    occupationStreet: 'Street vending',
+    occupationOther: 'Other work',
+    registeredLabel: 'Registered with a construction workers board?',
+    registeredUnknown: 'Not sure / not applicable',
+    registeredYes: 'Yes',
+    registeredNo: 'No',
+    sampleBadge: 'Sample information — verify before applying',
+    beneficiaries: 'Who it may be for',
+    conditions: 'Things to verify',
+    source: 'Check the official source',
+    stateCaveat: 'Board benefits and rules are state-specific. The state you entered is not used to confirm eligibility.',
+    noSchemeMatch: 'No sample entry matches this occupation. Ask your local worker-support service for current information.',
+    savedRecordsTitle: 'Saved wage entries',
+    interactionHistory: 'Recent help requests',
+    noInteractions: 'Your saved help requests will appear here.',
+    workTypeSummary: 'Work type',
+    noState: 'No state selected',
+    savedAt: 'Saved',
+    servicePending: 'Possible next steps',
+    stateSpecificHint: 'State-board details can differ. Enter a state and verify the relevant board.',
+    registeredYesHint: 'You marked yourself as registered; check the current board membership and available benefits.',
+    registeredNoHint: 'You marked yourself as not registered; ask the state board whether and how registration is possible.',
+    registeredUnknownHint: 'Check the state board to learn whether registration is needed and what documents are accepted.',
+    summaryCount: 'Wage entries',
+    summaryPending: 'Estimated unpaid total',
+    summaryInteractions: 'Help requests',
+  },
+  hi: {
+    navWages: 'मज़दूरी सहायता',
+    navRights: 'अपने अधिकार जानें',
+    navSchemes: 'योजनाएं',
+    navRecords: 'सहेजे रिकॉर्ड',
+    connectionOnline: 'इंटरनेट कनेक्शन उपलब्ध है',
+    connectionOffline: 'आप ऑफ़लाइन हैं। सहेजे हुए रिकॉर्ड इसी ब्राउज़र में उपलब्ध हैं।',
+    networkSpeechError: 'आवाज़ सेवा उपलब्ध नहीं है। इंटरनेट जांचें या अपना जवाब लिखें।',
+    welcomeTitle: 'आप किस बारे में सहायता चाहते हैं?',
+    welcomeHint: 'अपनी बात अपने शब्दों में कहें। मज़दूरी, काम के अधिकार या कल्याण योजनाओं के सवाल पूछें।',
+    workTypePlaceholder: 'जैसे: निर्माण मज़दूरी, घर की सफ़ाई',
+    rightsTitle: 'कुछ काम के अगले कदम',
+    rightsLead: 'यह सामान्य जानकारी है, कानूनी सलाह नहीं। वही कदम चुनें जो आपको सुरक्षित लगें।',
+    rightsSteps: [
+      'काम की तारीखें, तय मज़दूरी और मिली रकम लिखें। सुरक्षित हो तो संदेश, रसीद या काम के रिकॉर्ड की प्रतियां रखें।',
+      'आप मालिक से भुगतान का लिखित हिसाब और बकाया रकम देने की तारीख पूछ सकते हैं।',
+      'विवाद में सहायता के लिए अपने क्षेत्र के श्रम विभाग, मज़दूर सहायता संगठन या कानूनी सहायता सेवा से संपर्क करें। मौजूदा स्थानीय जानकारी की पुष्टि करें।',
+    ],
+    rightsCaution: 'नियम और सहायता राज्य व परिस्थिति के अनुसार अलग हो सकते हैं। कोई शिकायत जमा नहीं की गई है।',
+    startWageReport: 'मज़दूरी शिकायत का मसौदा बनाएं',
+    askAgain: 'दूसरे विषय पर पूछें',
+    schemesTitle: 'योजना की जानकारी देखें',
+    schemesLead: 'यह छोटी नमूना सूची केवल जानकारी खोजने के लिए है। इससे पात्रता तय नहीं होती।',
+    stateLabel: 'आपका राज्य या केंद्र शासित प्रदेश',
+    statePlaceholder: 'राज्य लिखें (वैकल्पिक)',
+    occupationLabel: 'आप किस तरह का काम करते हैं?',
+    occupationAny: 'कोई भी काम',
+    occupationConstruction: 'निर्माण कार्य',
+    occupationDomestic: 'घरेलू काम',
+    occupationFarm: 'खेती का काम',
+    occupationStreet: 'फेरी या ठेला',
+    occupationOther: 'अन्य काम',
+    registeredLabel: 'क्या आप निर्माण मज़दूर बोर्ड में पंजीकृत हैं?',
+    registeredUnknown: 'पता नहीं / लागू नहीं',
+    registeredYes: 'हां',
+    registeredNo: 'नहीं',
+    sampleBadge: 'नमूना जानकारी — आवेदन से पहले जांचें',
+    beneficiaries: 'किसके लिए हो सकती है',
+    conditions: 'जांचने योग्य बातें',
+    source: 'आधिकारिक स्रोत देखें',
+    stateCaveat: 'बोर्ड के लाभ और नियम राज्य के अनुसार बदलते हैं। लिखे राज्य से पात्रता तय नहीं की जाती।',
+    noSchemeMatch: 'इस काम के लिए कोई नमूना जानकारी नहीं है। मौजूदा जानकारी के लिए स्थानीय सहायता सेवा से पूछें।',
+    savedRecordsTitle: 'सहेजे मज़दूरी रिकॉर्ड',
+    interactionHistory: 'हाल ही में पूछी गई मदद',
+    noInteractions: 'आपके सहेजे सवाल यहां दिखेंगे।',
+    workTypeSummary: 'काम का प्रकार',
+    noState: 'राज्य नहीं चुना',
+    savedAt: 'सहेजा गया',
+    servicePending: 'संभावित अगले कदम',
+    stateSpecificHint: 'राज्य-बोर्ड की जानकारी अलग हो सकती है। राज्य लिखें और संबंधित बोर्ड से पुष्टि करें।',
+    registeredYesHint: 'आपने पंजीकरण हां बताया है; मौजूदा सदस्यता और उपलब्ध लाभ बोर्ड से जांचें।',
+    registeredNoHint: 'आपने पंजीकरण नहीं बताया है; पंजीकरण की संभावना और प्रक्रिया राज्य बोर्ड से पूछें।',
+    registeredUnknownHint: 'पंजीकरण की जरूरत और स्वीकार दस्तावेज़ राज्य बोर्ड से जांचें।',
+    summaryCount: 'मज़दूरी रिकॉर्ड',
+    summaryPending: 'अनुमानित कुल बकाया',
+    summaryInteractions: 'सहायता के सवाल',
+  },
+  te: {
+    navWages: 'వేతన సహాయం',
+    navRights: 'మీ హక్కులు',
+    navSchemes: 'పథకాలు',
+    navRecords: 'భద్రపరచిన వివరాలు',
+    connectionOnline: 'ఇంటర్నెట్ కనెక్షన్ అందుబాటులో ఉంది',
+    connectionOffline: 'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. భద్రపరచిన వివరాలు ఈ బ్రౌజర్‌లో అందుబాటులో ఉంటాయి.',
+    networkSpeechError: 'మాట సేవ అందుబాటులో లేదు. ఇంటర్నెట్ తనిఖీ చేయండి లేదా సమాధానం టైప్ చేయండి.',
+    welcomeTitle: 'మీకు ఏ విషయంలో సహాయం కావాలి?',
+    welcomeHint: 'మీ మాటల్లో చెప్పండి. వేతన సమస్యలు, పని హక్కులు, సంక్షేమ పథకాల గురించి అడగండి.',
+    workTypePlaceholder: 'ఉదా: నిర్మాణ కూలీ పని, ఇంటి శుభ్రత',
+    rightsTitle: 'తదుపరి కొన్ని ఆచరణాత్మక చర్యలు',
+    rightsLead: 'ఇది సాధారణ సమాచారం మాత్రమే; న్యాయ సలహా కాదు. మీకు సురక్షితంగా అనిపించే చర్యలనే ఎంచుకోండి.',
+    rightsSteps: [
+      'పని చేసిన తేదీలు, ఒప్పుకున్న వేతనం, అందిన మొత్తాలను రాసుకోండి. సురక్షితమైతే సందేశాలు, రసీదులు, పని రికార్డుల కాపీలు ఉంచండి.',
+      'చెల్లింపు వివరాలు, బకాయి చెల్లించే తేదీని యజమానిని రాతపూర్వకంగా అడగవచ్చు.',
+      'వివాదం విషయంలో మీ ప్రాంతంలోని కార్మిక శాఖ, కార్మిక సహాయ సంస్థ లేదా న్యాయ సహాయ సేవను సంప్రదించండి. స్థానిక తాజా సమాచారాన్ని స్వయంగా నిర్ధారించుకోండి.',
+    ],
+    rightsCaution: 'నియమాలు, సహాయం రాష్ట్రం మరియు పరిస్థితిని బట్టి మారవచ్చు. ఫిర్యాదు సమర్పించబడలేదు.',
+    startWageReport: 'వేతన ఫిర్యాదు ముసాయిదా తయారు చేయండి',
+    askAgain: 'మరొక విషయం అడగండి',
+    schemesTitle: 'పథకాల సమాచారం తెలుసుకోండి',
+    schemesLead: 'ఈ చిన్న నమూనా జాబితా సమాచారం కోసం మాత్రమే. మీ అర్హతను ఇది నిర్ధారించదు.',
+    stateLabel: 'మీ రాష్ట్రం లేదా కేంద్రపాలిత ప్రాంతం',
+    statePlaceholder: 'రాష్ట్రం నమోదు చేయండి (ఐచ్ఛికం)',
+    occupationLabel: 'మీ పని రకం',
+    occupationAny: 'ఏదైనా పని',
+    occupationConstruction: 'నిర్మాణ పని',
+    occupationDomestic: 'ఇంటి పని',
+    occupationFarm: 'వ్యవసాయ పని',
+    occupationStreet: 'వీధి వ్యాపారం',
+    occupationOther: 'ఇతర పని',
+    registeredLabel: 'నిర్మాణ కార్మికుల బోర్డులో నమోదు చేసుకున్నారా?',
+    registeredUnknown: 'తెలియదు / వర్తించదు',
+    registeredYes: 'అవును',
+    registeredNo: 'కాదు',
+    sampleBadge: 'నమూనా సమాచారం — దరఖాస్తు ముందు తనిఖీ చేయండి',
+    beneficiaries: 'ఎవరి కోసం కావచ్చు',
+    conditions: 'తనిఖీ చేయాల్సినవి',
+    source: 'అధికారిక మూలాన్ని చూడండి',
+    stateCaveat: 'బోర్డు ప్రయోజనాలు, నియమాలు రాష్ట్రాన్ని బట్టి మారతాయి. నమోదు చేసిన రాష్ట్రం అర్హతను నిర్ధారించదు.',
+    noSchemeMatch: 'ఈ పనికి సరిపోయే నమూనా లేదు. తాజా సమాచారం కోసం స్థానిక కార్మిక సహాయ సేవను అడగండి.',
+    savedRecordsTitle: 'భద్రపరచిన వేతన వివరాలు',
+    interactionHistory: 'ఇటీవలి సహాయ ప్రశ్నలు',
+    noInteractions: 'మీ సేకరించిన సహాయ ప్రశ్నలు ఇక్కడ కనిపిస్తాయి.',
+    workTypeSummary: 'పని రకం',
+    noState: 'రాష్ట్రం ఎంచుకోలేదు',
+    savedAt: 'భద్రపరచినది',
+    servicePending: 'తదుపరి సాధ్యమైన చర్యలు',
+    stateSpecificHint: 'రాష్ట్ర బోర్డు వివరాలు మారవచ్చు. రాష్ట్రాన్ని నమోదు చేసి సంబంధిత బోర్డులో నిర్ధారించుకోండి.',
+    registeredYesHint: 'మీరు నమోదు చేసుకున్నట్లు తెలిపారు; ప్రస్తుత సభ్యత్వం, ప్రయోజనాలను బోర్డులో తనిఖీ చేయండి.',
+    registeredNoHint: 'మీరు నమోదు కాలేదని తెలిపారు; నమోదు సాధ్యమా, ఎలా చేయాలో రాష్ట్ర బోర్డును అడగండి.',
+    registeredUnknownHint: 'నమోదు అవసరమా, ఏ పత్రాలు అంగీకరిస్తారో రాష్ట్ర బోర్డులో తనిఖీ చేయండి.',
+    summaryCount: 'వేతన వివరాలు',
+    summaryPending: 'అంచనా మొత్తం బకాయి',
+    summaryInteractions: 'సహాయ ప్రశ్నలు',
+  },
+};
 
 function Icon({ name, size = 22 }) {
   const common = {
@@ -369,45 +495,14 @@ function Icon({ name, size = 22 }) {
   return null;
 }
 
-function readSavedRecords() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (raw === null) return [];
-  const parsed = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error('Saved wage records are not a list.');
-  const recordsAreValid = parsed.every((record) => (
-    record && typeof record.id === 'string' && typeof record.employer === 'string'
-    && typeof record.complaint === 'string' && typeof record.createdAt === 'string'
-    && Number.isFinite(record.pendingAmount) && Number.isFinite(record.dailyWage)
-    && Number.isInteger(record.daysWorked) && Number.isFinite(record.amountReceived)
-  ));
-  if (!recordsAreValid) throw new Error('Saved wage record data is invalid.');
-  return parsed;
-}
-
-function makeComplaint(values, language, days) {
-  const name = values.workerName.trim();
-  const employer = values.employer.trim();
-  const period = values.workPeriod.trim() || TEXT[language].daysSummary(days);
-  const earned = Number(values.dailyWage) * days;
-  const received = Number(values.amountReceived);
-  const pending = earned - received;
-
-  if (language === 'hi') {
-    return `सेवा में,\nसंबंधित अधिकारी\n\nविषय: बकाया मज़दूरी के भुगतान में सहायता का अनुरोध\n\nमेरा नाम ${name || 'मज़दूर'} है। मैंने ${employer} के लिए अनौपचारिक मज़दूर के रूप में काम किया।\nकाम की अवधि: ${period}।\nमेरी रोज़ की तय मज़दूरी ${formatRupees(Number(values.dailyWage))} थी और मैंने ${days} दिन काम किया। मेरी कुल बनती मज़दूरी ${formatRupees(earned)} है।\nमुझे ${formatRupees(received)} मिल चुके हैं। ${pending > 0 ? `अनुमानित बकाया रकम ${formatRupees(pending)} है।` : pending < 0 ? `कुल बनती मज़दूरी से ${formatRupees(Math.abs(pending))} अधिक भुगतान मिला है।` : 'दिए गए विवरण के अनुसार कोई बकाया रकम नहीं है।'}\n\nकृपया इस मज़दूरी भुगतान के मामले को सुलझाने में मेरी सहायता करें।\n\nनाम: ${name || '________________'}\nतारीख: ________________\n\nयह केवल जांचने के लिए बनाया गया मसौदा है। इसे कहीं जमा या भेजा नहीं गया है।`;
-  }
-  if (language === 'te') {
-    return `కు,\nసంబంధిత అధికారి\n\nవిషయం: బకాయి వేతనాల చెల్లింపులో సహాయం కోరుతూ\n\nనా పేరు ${name || 'కార్మికుడు'}. నేను ${employer} వద్ద అసంఘటిత కార్మికుడిగా పని చేశాను.\nపని చేసిన కాలం: ${period}.\nనా రోజువారీ వేతనం ${formatRupees(Number(values.dailyWage))}; నేను ${days} రోజులు పని చేశాను. మొత్తం రావాల్సిన వేతనం ${formatRupees(earned)}.\nనాకు ${formatRupees(received)} అందాయి. ${pending > 0 ? `అంచనా బకాయి మొత్తం ${formatRupees(pending)}.` : pending < 0 ? `మొత్తం వేతనం కంటే ${formatRupees(Math.abs(pending))} అధికంగా అందాయి.` : 'ఈ వివరాల ప్రకారం బకాయి మొత్తం లేదు.'}\n\nఈ వేతన చెల్లింపు సమస్యను పరిష్కరించడానికి దయచేసి సహాయం చేయండి.\n\nపేరు: ${name || '________________'}\nతేదీ: ________________\n\nఇది పరిశీలన కోసం మాత్రమే రూపొందించిన ముసాయిదా. ఎక్కడా సమర్పించబడలేదు లేదా పంపబడలేదు.`;
-  }
-  return `To the relevant officer,\n\nSubject: Request for help with unpaid wages\n\nMy name is ${name || 'the worker'}. I worked for ${employer} as an informal worker.\nWork period: ${period}.\nMy agreed daily wage was ${formatRupees(Number(values.dailyWage))}, and I worked ${days} days. Total wages for this work: ${formatRupees(earned)}.\nAmount received: ${formatRupees(received)}. ${pending > 0 ? `Estimated pending wages: ${formatRupees(pending)}.` : pending < 0 ? `Amount received above total wages: ${formatRupees(Math.abs(pending))}.` : 'There is no unpaid balance based on the details provided.'}\n\nI respectfully request assistance in resolving this wage payment matter.\n\nName: ${name || '________________'}\nDate: ________________\n\nThis draft is for review only. It has not been submitted or sent anywhere.`;
-}
-
 function App() {
   const [language, setLanguage] = useState('en');
-  const [stage, setStage] = useState('intro');
+  const [stage, setStage] = useState(CONVERSATION_STAGE.INTRO);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [values, setValues] = useState({
     intro: '',
     employer: '',
+    workType: '',
     dailyWage: '',
     daysWorked: '',
     amountReceived: '',
@@ -423,22 +518,35 @@ function App() {
   const [complaint, setComplaint] = useState('');
   const [complaintRecord, setComplaintRecord] = useState(null);
   const [copyMessage, setCopyMessage] = useState('');
+  const [activeSection, setActiveSection] = useState('wages');
+  const [interactions, setInteractions] = useState([]);
+  const [supportQuery, setSupportQuery] = useState('');
+  const [schemeState, setSchemeState] = useState('');
+  const [schemeOccupation, setSchemeOccupation] = useState('all');
+  const [constructionRegistered, setConstructionRegistered] = useState('unknown');
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
   const recognitionRef = useRef(null);
   const voiceStatusRef = useRef('idle');
-  const recognitionModeRef = useRef('intro');
+  const recognitionModeRef = useRef(CONVERSATION_STAGE.INTRO);
   const transcriptRef = useRef(null);
   const textInputRef = useRef(null);
   const t = TEXT[language];
-  const recognitionSupported = typeof window !== 'undefined'
-    && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  const m = MODULE_TEXT[language];
+  const recognitionSupported = isSpeechRecognitionSupported();
   const parsedWage = parseFormNumber(values.dailyWage);
   const parsedDays = parseFormNumber(values.daysWorked);
   const parsedReceived = parseFormNumber(values.amountReceived);
-  const calculationReady = parsedWage !== null && parsedDays !== null && parsedReceived !== null;
-  const earnedAmount = (parsedWage || 0) * (parsedDays || 0);
-  const pendingAmount = earnedAmount - (parsedReceived || 0);
-  const currentQuestion = QUESTION_FIELDS[questionIndex];
+  const calculationReady = parsedWage !== null && parsedDays !== null && parsedReceived !== null
+    && Number.isFinite(parsedWage * parsedDays)
+    && Number.isFinite(parsedWage * parsedDays - parsedReceived);
+  const wageTotals = calculateWages(parsedWage || 0, parsedDays || 0, parsedReceived || 0);
+  const earnedAmount = wageTotals.totalEarned;
+  const pendingAmount = wageTotals.pendingAmount;
+  const currentQuestion = WAGE_QUESTIONS[questionIndex];
   const storageError = storageErrorKey ? t[storageErrorKey] : '';
+  const matchingSchemes = SAMPLE_SCHEMES.filter((scheme) => (
+    scheme.occupations.includes('all') || scheme.occupations.includes(schemeOccupation)
+  ));
 
   const updateVoiceStatus = useCallback((next) => {
     voiceStatusRef.current = next;
@@ -447,11 +555,21 @@ function App() {
 
   useEffect(() => {
     try {
-      setRecords(readSavedRecords());
+      setRecords(loadWageRecords());
     } catch (error) {
       if (error instanceof SyntaxError || error instanceof Error) {
         setStorageErrorKey('storageReadError');
         setRecords([]);
+      } else {
+        throw error;
+      }
+    }
+    try {
+      setInteractions(loadInteractions());
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof Error) {
+        setStorageErrorKey('storageReadError');
+        setInteractions([]);
       } else {
         throw error;
       }
@@ -462,9 +580,19 @@ function App() {
     document.documentElement.lang = SPEECH_LANGUAGES[language];
   }, [language]);
 
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+    };
+  }, []);
+
   useEffect(() => () => {
     recognitionRef.current?.abort();
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
   }, []);
 
   useEffect(() => {
@@ -474,35 +602,23 @@ function App() {
   }, [transcript]);
 
   const speak = useCallback((message) => {
-    if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) {
-      setVoiceError(t.voicesUnavailable);
-      updateVoiceStatus('error');
-      return false;
-    }
-    const voices = window.speechSynthesis.getVoices();
-    const languagePrefix = SPEECH_LANGUAGES[language].split('-')[0];
-    const voice = voices.find((item) => item.lang.toLowerCase() === SPEECH_LANGUAGES[language].toLowerCase())
-      || voices.find((item) => item.lang.toLowerCase().startsWith(`${languagePrefix}-`));
-    if (!voice) {
-      setVoiceError(t.voicesUnavailable);
-      updateVoiceStatus('error');
-      return false;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = SPEECH_LANGUAGES[language];
-    utterance.voice = voice;
-    utterance.onstart = () => updateVoiceStatus('speaking');
-    utterance.onend = () => {
-      if (voiceStatusRef.current === 'speaking') updateVoiceStatus('idle');
-    };
-    utterance.onerror = () => {
-      updateVoiceStatus('error');
-      setVoiceError(t.voicesUnavailable);
-    };
     updateVoiceStatus('processing');
     try {
-      window.speechSynthesis.speak(utterance);
+      const spoken = speakWithBrowserVoice(message, language, {
+        onStart: () => updateVoiceStatus('speaking'),
+        onEnd: () => {
+          if (voiceStatusRef.current === 'speaking') updateVoiceStatus('idle');
+        },
+        onError: () => {
+          updateVoiceStatus('error');
+          setVoiceError(t.voicesUnavailable);
+        },
+      });
+      if (!spoken) {
+        updateVoiceStatus('error');
+        setVoiceError(t.voicesUnavailable);
+      }
+      return spoken;
     } catch (error) {
       if (error instanceof Error) {
         updateVoiceStatus('error');
@@ -511,7 +627,6 @@ function App() {
         throw error;
       }
     }
-    return true;
   }, [language, t.voicesUnavailable, updateVoiceStatus]);
 
   const startListening = (mode) => {
@@ -529,13 +644,12 @@ function App() {
       recognitionRef.current.abort();
       recognitionRef.current = null;
     }
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     updateVoiceStatus('processing');
     recognitionModeRef.current = mode;
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition;
     try {
-      recognition = new Recognition();
+      recognition = createSpeechRecognition(language);
     } catch (error) {
       if (error instanceof Error) {
         setVoiceError(t.speechUnavailable);
@@ -544,7 +658,6 @@ function App() {
       }
       throw error;
     }
-    recognition.lang = SPEECH_LANGUAGES[language];
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
@@ -562,8 +675,9 @@ function App() {
       receivedResult = true;
       const activeMode = recognitionModeRef.current;
       setTranscript(cleanTranscript);
-      if (activeMode === 'intro') {
-        setValues((previous) => ({ ...previous, intro: cleanTranscript }));
+      if (activeMode === 'intro' || activeMode === 'support') {
+        if (activeMode === 'intro') setValues((previous) => ({ ...previous, intro: cleanTranscript }));
+        else setSupportQuery(cleanTranscript);
         updateVoiceStatus('processing');
         speak(language === 'hi'
           ? 'धन्यवाद। नीचे लिखे शब्द जांचें और चाहें तो ठीक करें।'
@@ -571,7 +685,7 @@ function App() {
             ? 'ధన్యవాదాలు. క్రింద ఉన్న మాటలను తనిఖీ చేసి అవసరమైతే సరిచేయండి.'
             : 'Thank you. Check the words below and correct them if needed.');
       } else {
-        const field = QUESTION_FIELDS[activeMode];
+        const field = WAGE_QUESTIONS[activeMode];
         const answer = field.type === 'number' ? parseSpokenNumber(cleanTranscript) : cleanTranscript;
         if (answer) setValues((previous) => ({ ...previous, [field.key]: answer }));
         else setFormError(t.unclear);
@@ -593,6 +707,8 @@ function App() {
         ? t.permission
         : event.error === 'no-speech'
           ? t.noTranscript
+          : event.error === 'network'
+            ? m.networkSpeechError
           : t.speechUnavailable;
       setVoiceError(message);
       updateVoiceStatus('error');
@@ -625,13 +741,61 @@ function App() {
   };
 
   const stopSpeaking = () => {
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     updateVoiceStatus('idle');
   };
 
   const updateValue = (key, value) => {
     setValues((previous) => ({ ...previous, [key]: value }));
     setFormError('');
+    setVoiceError('');
+  };
+
+  const recordInteraction = (message, intent) => {
+    const interaction = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      createdAt: new Date().toISOString(),
+      language,
+      intent,
+      message: message.trim(),
+    };
+    try {
+      setInteractions(saveInteraction(interaction));
+    } catch (error) {
+      if (error instanceof Error) setStorageErrorKey('storageWriteError');
+      else throw error;
+    }
+  };
+
+  const handleSupportRequest = (message) => {
+    const cleanMessage = message.trim();
+    if (!cleanMessage) {
+      setFormError(t.required);
+      return;
+    }
+    const detectedIntent = detectIntent(cleanMessage);
+    setFormError('');
+    setVoiceError('');
+    setSupportQuery(cleanMessage);
+    recordInteraction(cleanMessage, detectedIntent);
+    setActiveSection(detectedIntent === 'schemes' ? 'schemes' : detectedIntent === 'wages' ? 'wages' : 'rights');
+    if (detectedIntent === 'wages') {
+      setValues((previous) => ({ ...previous, intro: cleanMessage }));
+      setStage(CONVERSATION_STAGE.INTRO);
+    } else {
+      const response = detectedIntent === 'schemes'
+        ? (language === 'hi'
+          ? 'मैं कुछ नमूना योजना जानकारी दिखाऊंगा। आवेदन करने से पहले आधिकारिक स्रोत से मौजूदा नियम जांचें।'
+          : language === 'te'
+            ? 'కొన్ని నమూనా పథకాల సమాచారాన్ని చూపిస్తాను. దరఖాస్తు ముందు అధికారిక మూలంలో తాజా నియమాలు తనిఖీ చేయండి.'
+            : 'I will show a few sample scheme information entries. Verify current rules with the official source before applying.')
+        : (language === 'hi'
+          ? 'सुरक्षित हो तो काम और भुगतान का रिकॉर्ड रखें। नीचे कुछ सामान्य अगले कदम दिए हैं।'
+          : language === 'te'
+            ? 'సురక్షితమైతే పని, చెల్లింపు వివరాలు భద్రపరచండి. కొన్ని సాధారణ తదుపరి చర్యలు క్రింద ఉన్నాయి.'
+            : 'Keep a record of work and payments if it is safe to do so. Here are some general next steps.');
+      speak(response);
+    }
   };
 
   const beginQuestions = (event) => {
@@ -641,10 +805,19 @@ function App() {
       return;
     }
     setFormError('');
+    setVoiceError('');
+    const detectedIntent = detectIntent(values.intro);
+    if (detectedIntent !== 'wages') {
+      handleSupportRequest(values.intro);
+      return;
+    }
+    recordInteraction(values.intro, 'wages');
+    setActiveSection('wages');
     setTranscript('');
     setQuestionIndex(0);
-    setStage('questions');
+    setStage(CONVERSATION_STAGE.QUESTIONS);
     updateVoiceStatus('idle');
+    speak(t.employer);
   };
 
   const submitAnswer = (event) => {
@@ -679,8 +852,14 @@ function App() {
     setFormError('');
     setTranscript('');
     updateVoiceStatus('idle');
-    if (questionIndex < QUESTION_FIELDS.length - 1) setQuestionIndex((index) => index + 1);
-    else setStage('review');
+    if (questionIndex < WAGE_QUESTIONS.length - 1) {
+      const nextIndex = questionIndex + 1;
+      setQuestionIndex(nextIndex);
+      speak(t[WAGE_QUESTIONS[nextIndex].label]);
+    } else {
+      setStage(CONVERSATION_STAGE.REVIEW);
+      speak(t.reviewTitle);
+    }
   };
 
   const saveComplaint = (event) => {
@@ -693,13 +872,18 @@ function App() {
       setFormError(t.correction);
       return;
     }
-    const generated = makeComplaint(values, language, days);
+    if (!Number.isFinite(wage * days) || !Number.isFinite(wage * days - received)) {
+      setFormError(t.correction);
+      return;
+    }
+    const generated = makeComplaint(values, language, days, t.daysSummary(days));
     const record = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       createdAt: new Date().toISOString(),
       language,
       workerName: values.workerName.trim(),
       employer: values.employer.trim(),
+      workType: values.workType.trim(),
       workPeriod: values.workPeriod.trim() || t.daysSummary(days),
       dailyWage: wage,
       daysWorked: days,
@@ -711,29 +895,29 @@ function App() {
     setComplaintRecord(record);
     setStorageErrorKey('');
     try {
-      const nextRecords = [record, ...readSavedRecords()].slice(0, 10);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords));
-      setRecords(nextRecords);
+      setRecords(saveWageRecord(record));
     } catch (error) {
       if (error instanceof Error) {
         setStorageErrorKey('storageWriteError');
-        setRecords((previous) => [record, ...previous].slice(0, 10));
+        setRecords((previous) => [record, ...previous].slice(0, 20));
       } else {
         throw error;
       }
     }
     setCopyMessage('');
     setFormError('');
-    setStage('complaint');
+    setVoiceError('');
+    setStage(CONVERSATION_STAGE.COMPLAINT);
   };
 
   const loadDemo = () => {
     recognitionRef.current?.abort();
     recognitionRef.current = null;
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     setValues({
       intro: 'I worked for twelve days and have not received all my wages.',
       employer: 'Ravi Constructions',
+      workType: 'construction labour',
       dailyWage: '700',
       daysWorked: '12',
       amountReceived: '2000',
@@ -742,7 +926,8 @@ function App() {
     });
     setTranscript('');
     setQuestionIndex(0);
-    setStage('review');
+    setStage(CONVERSATION_STAGE.REVIEW);
+    setActiveSection('wages');
     setFormError('');
     setVoiceError('');
     updateVoiceStatus('idle');
@@ -752,6 +937,7 @@ function App() {
     setValues({
       intro: '',
       employer: '',
+      workType: '',
       dailyWage: '',
       daysWorked: '',
       amountReceived: '',
@@ -765,12 +951,13 @@ function App() {
     setVoiceError('');
     setCopyMessage('');
     setStorageErrorKey('');
-    setStage('intro');
+    setStage(CONVERSATION_STAGE.INTRO);
+    setActiveSection('wages');
     setQuestionIndex(0);
     updateVoiceStatus('idle');
     recognitionRef.current?.abort();
     recognitionRef.current = null;
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
   };
 
   const copyComplaint = async (text) => {
@@ -819,8 +1006,8 @@ function App() {
         <span className="voice-prompt">{voiceStatus === 'listening' ? t.listening : prompt}</span>
         {prominent && <span className="voice-subprompt">{t.startHint}</span>}
       </div>
-      {voiceStatus === 'speaking' && (
-        <button className="stop-button" type="button" onClick={stopSpeaking}>{t.stopSpeaking}</button>
+      {voiceStatus === 'listening' && (
+        <button className="stop-button" type="button" onClick={stopListening}>{t.stopListening}</button>
       )}
     </div>
   );
@@ -841,7 +1028,7 @@ function App() {
               onChange={(event) => {
                 recognitionRef.current?.abort();
                 recognitionRef.current = null;
-                window.speechSynthesis?.cancel();
+                cancelSpeech();
                 updateVoiceStatus('idle');
                 setLanguage(event.target.value);
                 setVoiceError('');
@@ -871,8 +1058,43 @@ function App() {
           </div>
         </section>
 
+        <nav className="section-navigation" aria-label="Worker support sections">
+          {[
+            ['wages', m.navWages],
+            ['rights', m.navRights],
+            ['schemes', m.navSchemes],
+            ['records', m.navRecords],
+          ].map(([section, label]) => (
+            <button
+              key={section}
+              type="button"
+              className={`section-tab${activeSection === section ? ' section-tab--active' : ''}`}
+              aria-current={activeSection === section ? 'page' : undefined}
+              onClick={() => {
+                recognitionRef.current?.abort();
+                recognitionRef.current = null;
+                cancelSpeech();
+                updateVoiceStatus('idle');
+                setActiveSection(section);
+                setFormError('');
+                setVoiceError('');
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
         <div className="content-grid">
-          <section className="main-card" aria-label="Wage complaint form">
+          <section className="main-card" aria-label={activeSection === 'wages' ? 'Wage support' : m[`nav${activeSection[0].toUpperCase()}${activeSection.slice(1)}`]}>
+            {!isOnline && (
+              <div className="notice notice--offline" role="status">
+                <span className="notice-dot" /><p>{m.connectionOffline}</p>
+              </div>
+            )}
+            {isOnline && (
+              <p className="connection-status"><span />{m.connectionOnline}</p>
+            )}
             {voiceError && (
               <div className="notice notice--error" role="alert">
                 <span className="notice-dot" />
@@ -884,14 +1106,17 @@ function App() {
               <div className="status-line" role="status"><span className="spinner" /> {t.processing}</div>
             )}
             {voiceStatus === 'speaking' && (
-              <div className="status-line" role="status"><span className="sound-bars">▮▮▮</span> {t.speakingLabel}</div>
+              <div className="status-line" role="status">
+                <span className="sound-bars">▮▮▮</span> {t.speakingLabel}
+                <button className="stop-button" type="button" onClick={stopSpeaking}>{t.stopSpeaking}</button>
+              </div>
             )}
 
-            {stage === 'intro' && (
+            {activeSection === 'wages' && stage === CONVERSATION_STAGE.INTRO && (
               <div className="step-content">
                 <div className="card-kicker"><span className="step-number">01</span> {t.howOne}</div>
-                <h2>{t.startTitle}</h2>
-                <p className="section-lead">{t.startHint}</p>
+                <h2>{m.welcomeTitle}</h2>
+                <p className="section-lead">{m.welcomeHint}</p>
                 <div className="voice-prompt-card">
                   {renderVoiceControls('intro', true, t.firstPrompt)}
                 </div>
@@ -922,14 +1147,14 @@ function App() {
               </div>
             )}
 
-            {stage === 'questions' && currentQuestion && (
+            {activeSection === 'wages' && stage === CONVERSATION_STAGE.QUESTIONS && currentQuestion && (
               <div className="step-content">
                 <div className="progress-heading">
                   <div className="card-kicker"><span className="step-number">02</span> {t.questionTitle}</div>
-                  <span className="step-count">{t.step} {questionIndex + 1} {t.of} {QUESTION_FIELDS.length}</span>
+                  <span className="step-count">{t.step} {questionIndex + 1} {t.of} {WAGE_QUESTIONS.length}</span>
                 </div>
-                <div className="progress-track" aria-label={`Step ${questionIndex + 1} of ${QUESTION_FIELDS.length}`}>
-                  <span style={{ width: `${((questionIndex + 1) / QUESTION_FIELDS.length) * 100}%` }} />
+                <div className="progress-track" aria-label={`Step ${questionIndex + 1} of ${WAGE_QUESTIONS.length}`}>
+                  <span style={{ width: `${((questionIndex + 1) / WAGE_QUESTIONS.length) * 100}%` }} />
                 </div>
                 <h2>{t[currentQuestion.label]}</h2>
                 <p className="section-lead">{t[currentQuestion.hint]}</p>
@@ -946,7 +1171,11 @@ function App() {
                     autoComplete={currentQuestion.key === 'employer' ? 'organization' : 'off'}
                     value={values[currentQuestion.key]}
                     onChange={(event) => updateValue(currentQuestion.key, event.target.value)}
-                    placeholder={currentQuestion.type === 'number' ? t.numberPlaceholder : t.employerPlaceholder}
+                    placeholder={currentQuestion.type === 'number'
+                      ? t.numberPlaceholder
+                      : currentQuestion.key === 'workType'
+                        ? m.workTypePlaceholder
+                        : t.employerPlaceholder}
                     aria-describedby={`hint-${currentQuestion.key}`}
                   />
                   <p className="field-hint" id={`hint-${currentQuestion.key}`}>{t[currentQuestion.hint]}</p>
@@ -957,7 +1186,7 @@ function App() {
                       className="button button--quiet"
                       type="button"
                       onClick={() => {
-                        if (questionIndex === 0) setStage('intro');
+                        if (questionIndex === 0) setStage(CONVERSATION_STAGE.INTRO);
                         else setQuestionIndex((index) => index - 1);
                         setFormError('');
                       }}
@@ -972,7 +1201,7 @@ function App() {
               </div>
             )}
 
-            {stage === 'review' && (
+            {activeSection === 'wages' && stage === CONVERSATION_STAGE.REVIEW && (
               <div className="step-content">
                 <div className="card-kicker"><span className="step-number">03</span> {t.reviewTitle}</div>
                 <h2>{t.reviewTitle}</h2>
@@ -985,6 +1214,9 @@ function App() {
                     <p className="field-hint">{t.workerHint}</p>
                     <label className="field-label" htmlFor="review-employer">{t.employer}
                       <input id="review-employer" type="text" value={values.employer} onChange={(event) => updateValue('employer', event.target.value)} />
+                    </label>
+                    <label className="field-label" htmlFor="review-work-type">{t.workType}
+                      <input id="review-work-type" type="text" value={values.workType} onChange={(event) => updateValue('workType', event.target.value)} />
                     </label>
                     <label className="field-label" htmlFor="review-period">{t.period}
                       <input id="review-period" type="text" value={values.workPeriod} onChange={(event) => updateValue('workPeriod', event.target.value)} placeholder={t.periodPlaceholder} />
@@ -1013,7 +1245,7 @@ function App() {
                     </div>
                   </div>
                   <div className="button-row button-row--between">
-                    <button className="button button--quiet" type="button" onClick={() => { setStage('questions'); setQuestionIndex(QUESTION_FIELDS.length - 1); }}>
+                    <button className="button button--quiet" type="button" onClick={() => { setStage(CONVERSATION_STAGE.QUESTIONS); setQuestionIndex(WAGE_QUESTIONS.length - 1); }}>
                       <Icon name="back" size={18} /> {t.back}
                     </button>
                     <button className="button button--primary" type="submit">
@@ -1024,14 +1256,18 @@ function App() {
               </div>
             )}
 
-            {stage === 'complaint' && (
+            {activeSection === 'wages' && stage === CONVERSATION_STAGE.COMPLAINT && (
               <div className="step-content">
                 <div className="card-kicker"><span className="step-number"><Icon name="check" size={18} /></span> {t.notSubmitted}</div>
                 <h2>{t.complaintTitle}</h2>
                 <p className="section-lead">{t.draftNotice}</p>
                 <div className="complaint-summary">
-                  <span>{t.outstanding}</span>
-                  <strong>{(complaintRecord?.pendingAmount ?? pendingAmount) > 0 ? formatRupees(complaintRecord?.pendingAmount ?? pendingAmount) : formatRupees(0)}</strong>
+                  <span>{(complaintRecord?.pendingAmount ?? pendingAmount) > 0
+                    ? t.outstanding
+                    : (complaintRecord?.pendingAmount ?? pendingAmount) < 0
+                      ? t.extraPaid
+                      : t.noOutstanding}</span>
+                  <strong>{formatRupees(Math.abs(complaintRecord?.pendingAmount ?? pendingAmount))}</strong>
                 </div>
                 <pre className="complaint-draft" tabIndex="0" aria-label={t.complaintTitle}>{complaint}</pre>
                 <div className="draft-actions">
@@ -1045,6 +1281,159 @@ function App() {
                 {copyMessage && <p className={copyMessage === t.copied ? 'success-message' : 'field-error'} role="status">{copyMessage}</p>}
                 {storageError && <div className="notice notice--error storage-notice" role="alert"><span className="notice-dot" /><p>{storageError}</p></div>}
                 <button className="button button--quiet new-report" type="button" onClick={resetReport}>{t.startAgain}</button>
+              </div>
+            )}
+
+            {activeSection === 'rights' && (
+              <div className="step-content support-content">
+                <div className="card-kicker"><span className="step-number"><Icon name="shield" size={17} /></span> {m.navRights}</div>
+                <h2>{m.rightsTitle}</h2>
+                <p className="section-lead">{m.rightsLead}</p>
+                <div className="voice-prompt-card">
+                  {renderVoiceControls('support', true, m.welcomeTitle)}
+                </div>
+                <label className="field-label" htmlFor="support-question">{t.textFallback}</label>
+                <textarea
+                  id="support-question"
+                  rows="2"
+                  value={supportQuery}
+                  onChange={(event) => { setSupportQuery(event.target.value); setVoiceError(''); }}
+                  placeholder={m.welcomeHint}
+                />
+                {renderTranscript()}
+                <div className="button-row button-row--end">
+                  <button className="button button--primary" type="button" onClick={() => handleSupportRequest(supportQuery)}>
+                    {m.askAgain}<Icon name="arrow" size={18} />
+                  </button>
+                </div>
+                <div className="guidance-card">
+                  <h3>{m.servicePending}</h3>
+                  <ol>{m.rightsSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+                  <p>{m.rightsCaution}</p>
+                </div>
+                <button className="button button--primary" type="button" onClick={() => { resetReport(); }}>
+                  {m.startWageReport}<Icon name="arrow" size={18} />
+                </button>
+              </div>
+            )}
+
+            {activeSection === 'schemes' && (
+              <div className="step-content support-content">
+                <div className="card-kicker"><span className="step-number"><Icon name="spark" size={17} /></span> {m.navSchemes}</div>
+                <h2>{m.schemesTitle}</h2>
+                <p className="section-lead">{m.schemesLead}</p>
+                <div className="scheme-filters">
+                  <label className="field-label" htmlFor="scheme-state">{m.stateLabel}
+                    <input id="scheme-state" type="text" value={schemeState} onChange={(event) => setSchemeState(event.target.value)} placeholder={m.statePlaceholder} />
+                  </label>
+                  <label className="field-label" htmlFor="scheme-occupation">{m.occupationLabel}
+                    <select id="scheme-occupation" value={schemeOccupation} onChange={(event) => setSchemeOccupation(event.target.value)}>
+                      <option value="all">{m.occupationAny}</option>
+                      <option value="construction">{m.occupationConstruction}</option>
+                      <option value="domestic">{m.occupationDomestic}</option>
+                      <option value="farm">{m.occupationFarm}</option>
+                      <option value="street">{m.occupationStreet}</option>
+                      <option value="other">{m.occupationOther}</option>
+                    </select>
+                  </label>
+                  <label className="field-label" htmlFor="construction-registered">{m.registeredLabel}
+                    <select id="construction-registered" value={constructionRegistered} onChange={(event) => setConstructionRegistered(event.target.value)}>
+                      <option value="unknown">{m.registeredUnknown}</option>
+                      <option value="yes">{m.registeredYes}</option>
+                      <option value="no">{m.registeredNo}</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="field-hint">
+                  {schemeState ? `${m.stateLabel}: ${schemeState}. ` : `${m.noState}. `}
+                  {schemeOccupation === 'construction'
+                    ? `${m.registeredLabel} ${m[`registered${constructionRegistered[0].toUpperCase()}${constructionRegistered.slice(1)}`]}. ${constructionRegistered === 'yes' ? m.registeredYesHint : constructionRegistered === 'no' ? m.registeredNoHint : m.registeredUnknownHint} ${m.stateCaveat}`
+                    : m.rightsCaution}
+                </p>
+                {matchingSchemes.length === 0 && <p className="saved-empty">{m.noSchemeMatch}</p>}
+                <div className="scheme-list">
+                  {matchingSchemes.map((scheme) => (
+                    <article className="scheme-card" key={scheme.id}>
+                      <span className="sample-badge">{m.sampleBadge}</span>
+                      <p className="scheme-category">{scheme.category[language]}</p>
+                      <h3>{scheme.name[language]}</h3>
+                      <h4>{m.beneficiaries}</h4>
+                      <p>{scheme.beneficiaries[language]}</p>
+                      {scheme.stateSpecific && (
+                        <p className="scheme-context">
+                          {schemeState ? `${m.stateLabel}: ${schemeState}. ` : `${m.noState}. `}
+                          {schemeState ? m.stateCaveat : m.stateSpecificHint}
+                          {' '}
+                          {constructionRegistered === 'yes' ? m.registeredYesHint
+                            : constructionRegistered === 'no' ? m.registeredNoHint
+                              : m.registeredUnknownHint}
+                        </p>
+                      )}
+                      <h4>{m.conditions}</h4>
+                      <ul>{scheme.conditions[language].map((condition) => <li key={condition}>{condition}</li>)}</ul>
+                      <a href={scheme.sourceUrl} target="_blank" rel="noreferrer">{m.source}<Icon name="arrow" size={15} /></a>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeSection === 'records' && (
+              <div className="step-content support-content">
+                <div className="card-kicker"><span className="step-number"><Icon name="check" size={17} /></span> {m.navRecords}</div>
+                <h2>{m.savedRecordsTitle}</h2>
+                {storageError && <p className="field-error" role="alert">{storageError}</p>}
+                <div className="dashboard-summary">
+                  <div><span>{m.summaryCount}</span><strong>{records.length}</strong></div>
+                  <div><span>{m.summaryPending}</span><strong>{formatRupees(records.reduce((sum, record) => sum + Math.max(0, record.pendingAmount), 0))}</strong></div>
+                  <div><span>{m.summaryInteractions}</span><strong>{interactions.length}</strong></div>
+                </div>
+                {records.length === 0
+                  ? <p className="saved-empty">{t.savedEmpty}</p>
+                  : (
+                    <div className="saved-record-list">
+                      {records.map((record) => (
+                        <article className="saved-record-card" key={record.id}>
+                          <div>
+                            <span className="saved-label">{new Date(record.createdAt).toLocaleDateString(SPEECH_LANGUAGES[record.language] || 'en-IN')}</span>
+                            <h3>{record.employer}</h3>
+                            <p>{record.workType || '—'} · {record.workPeriod}</p>
+                            <p>{record.daysWorked} {t.workDays} · {t.dailyWage}: {formatRupees(record.dailyWage)} · {t.alreadyPaid}: {formatRupees(record.amountReceived)}</p>
+                          </div>
+                          <strong>{formatRupees(Math.max(0, record.pendingAmount))}</strong>
+                          <button
+                            className="text-button"
+                            type="button"
+                            onClick={() => {
+                              setComplaint(record.complaint);
+                              setComplaintRecord(record);
+                              setStage(CONVERSATION_STAGE.COMPLAINT);
+                              setActiveSection('wages');
+                              setStorageErrorKey('');
+                            }}
+                          >
+                            {t.viewDraft}<Icon name="arrow" size={16} />
+                          </button>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                <button className="button button--primary records-new-report" type="button" onClick={resetReport}>
+                  {m.startWageReport}<Icon name="arrow" size={18} />
+                </button>
+                <h3 className="subsection-title">{m.interactionHistory}</h3>
+                {interactions.length === 0
+                  ? <p className="saved-empty">{m.noInteractions}</p>
+                  : (
+                    <div className="interaction-list">
+                      {interactions.map((interaction) => (
+                        <article className="interaction-item" key={interaction.id}>
+                          <span>{new Date(interaction.createdAt).toLocaleDateString(SPEECH_LANGUAGES[interaction.language] || 'en-IN')}</span>
+                          <p>{interaction.message}</p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
               </div>
             )}
           </section>
@@ -1079,7 +1468,7 @@ function App() {
                   <button
                     className="text-button"
                     type="button"
-                    onClick={() => { setComplaint(records[0].complaint); setComplaintRecord(records[0]); setStage('complaint'); setStorageErrorKey(''); }}
+                    onClick={() => { setComplaint(records[0].complaint); setComplaintRecord(records[0]); setStage(CONVERSATION_STAGE.COMPLAINT); setActiveSection('wages'); setStorageErrorKey(''); }}
                   >
                     {t.viewDraft}<Icon name="arrow" size={16} />
                   </button>
