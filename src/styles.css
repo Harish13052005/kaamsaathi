@@ -201,6 +201,8 @@ input:focus, textarea:focus { border-color: #70967a; box-shadow: 0 0 0 3px rgba(
 .saved-record-card p { margin: 0; color: #777d72; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .saved-record-card > strong { color: var(--green); font-size: 13px; white-space: nowrap; }
 .saved-record-card .text-button { grid-column: 1 / -1; }
+.saved-record-card--demo { margin-top: 14px; border-style: dashed; background: #fffaf2; }
+.latest-record--demo { padding: 12px; border: 1px dashed #e8d8c2; border-radius: 9px; background: #fffaf2; }
 .subsection-title { margin: 29px 0 0; color: #334536; font-family: 'Segoe UI', sans-serif; font-size: 15px; }
 .interaction-item { padding: 12px 13px; border-left: 3px solid #e9b06f; border-radius: 4px 8px 8px 4px; background: #fbf8f1; }
 .interaction-item > span { color: #878276; font-size: 10px; }

@@ -15,7 +15,7 @@ The app is browser-only: no account, backend, paid API, government integration, 
 - **Worker-rights information:** offers general, non-legal next steps. It does not invent contacts, guarantee outcomes, or claim a complaint was filed.
 - **Sample scheme discovery:** filter a small, clearly labelled sample directory by occupation and enter a state and construction-board registration status. Results are suggestions only, not eligibility decisions. Check current rules with the linked official source; state-board information is state-specific.
 - **Connectivity and errors:** shows offline status, preserves already saved local records, explains microphone permission errors, and keeps text entry available if voice features are missing.
-- **Demo:** **Try Demo** fills sample details for the complete wage-review and complaint flow.
+- **Demo:** **Try Demo** fills sample details for the complete wage-review and complaint flow. A clearly marked fictional example is also shown in the saved-records area when no real records exist. The example is bundled with the app, is not saved to localStorage, and can be loaded to preview the wage calculation and draft.
 
 ## Requirements
 
@@ -54,10 +54,16 @@ npm run preview
 With Docker Desktop / Docker Engine running:
 
 ```sh
+.\start.ps1
+```
+
+The launcher prints the local URL and any detected LAN URLs before starting Docker Compose. Open one of the printed URLs; stop the container with `Ctrl+C`. To run Compose directly instead, use the exact command below (with no trailing punctuation):
+
+```sh
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Stop the container with `Ctrl+C`; remove the stopped container with:
+Remove the stopped container with:
 
 ```sh
 docker compose down
@@ -65,7 +71,7 @@ docker compose down
 
 ### Access from another device on your private network
 
-Compose publishes port 8080 on all host interfaces. Start the app as above, make sure the phone or other device is on the same trusted Wi-Fi/LAN, and find the computer's LAN IPv4 address:
+Compose publishes port 8080 on all host interfaces. Start the app with `.\start.ps1`; make sure the phone or other device is on the same trusted Wi-Fi/LAN, and open one of the printed `http://<LAN-IP>:8080` URLs. If needed, find the computer's LAN IPv4 address manually:
 
 ```powershell
 Get-NetIPAddress -AddressFamily IPv4 |

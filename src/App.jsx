@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SAMPLE_SCHEMES } from './data/schemes.js';
+import { DEMO_RECORD } from './data/demoRecord.js';
 import { makeComplaint } from './lib/complaints.js';
 import { CONVERSATION_STAGE, WAGE_QUESTIONS } from './lib/conversation.js';
 import { detectIntent } from './lib/intents.js';
@@ -355,6 +356,8 @@ const MODULE_TEXT = {
     summaryCount: 'Wage entries',
     summaryPending: 'Estimated unpaid total',
     summaryInteractions: 'Help requests',
+    exampleOnly: 'Example only · not saved',
+    loadExample: 'Load this example',
   },
   hi: {
     navWages: 'मज़दूरी सहायता',
@@ -412,6 +415,8 @@ const MODULE_TEXT = {
     summaryCount: 'मज़दूरी रिकॉर्ड',
     summaryPending: 'अनुमानित कुल बकाया',
     summaryInteractions: 'सहायता के सवाल',
+    exampleOnly: 'सिर्फ़ उदाहरण · सहेजा नहीं गया',
+    loadExample: 'यह उदाहरण देखें',
   },
   te: {
     navWages: 'వేతన సహాయం',
@@ -469,6 +474,8 @@ const MODULE_TEXT = {
     summaryCount: 'వేతన వివరాలు',
     summaryPending: 'అంచనా మొత్తం బకాయి',
     summaryInteractions: 'సహాయ ప్రశ్నలు',
+    exampleOnly: 'ఉదాహరణ మాత్రమే · భద్రపరచలేదు',
+    loadExample: 'ఈ ఉదాహరణ చూడండి',
   },
 };
 
@@ -916,11 +923,11 @@ function App() {
     cancelSpeech();
     setValues({
       intro: 'I worked for twelve days and have not received all my wages.',
-      employer: 'Ravi Constructions',
-      workType: 'construction labour',
-      dailyWage: '700',
-      daysWorked: '12',
-      amountReceived: '2000',
+      employer: DEMO_RECORD.employer,
+      workType: DEMO_RECORD.workType.toLowerCase(),
+      dailyWage: String(DEMO_RECORD.dailyWage),
+      daysWorked: String(DEMO_RECORD.daysWorked),
+      amountReceived: String(DEMO_RECORD.amountReceived),
       workerName: 'Ramesh Kumar',
       workPeriod: '',
     });
@@ -1389,7 +1396,23 @@ function App() {
                   <div><span>{m.summaryInteractions}</span><strong>{interactions.length}</strong></div>
                 </div>
                 {records.length === 0
-                  ? <p className="saved-empty">{t.savedEmpty}</p>
+                  ? (
+                    <>
+                      <p className="saved-empty">{t.savedEmpty}</p>
+                      <article className="saved-record-card saved-record-card--demo">
+                        <div>
+                          <span className="saved-label">{m.exampleOnly}</span>
+                          <h3>{DEMO_RECORD.employer}</h3>
+                          <p>{DEMO_RECORD.workType} · {DEMO_RECORD.workPeriod}</p>
+                          <p>{DEMO_RECORD.daysWorked} {t.workDays} · {t.dailyWage}: {formatRupees(DEMO_RECORD.dailyWage)} · {t.alreadyPaid}: {formatRupees(DEMO_RECORD.amountReceived)}</p>
+                        </div>
+                        <strong>{formatRupees(DEMO_RECORD.pendingAmount)}</strong>
+                        <button className="text-button" type="button" onClick={loadDemo}>
+                          {m.loadExample}<Icon name="arrow" size={16} />
+                        </button>
+                      </article>
+                    </>
+                  )
                   : (
                     <div className="saved-record-list">
                       {records.map((record) => (
@@ -1458,7 +1481,18 @@ function App() {
               </div>
               {storageError && stage !== 'complaint' && <p className="saved-error" role="alert">{storageError}</p>}
               {records.length === 0 ? (
-                <p className="saved-empty">{t.savedEmpty}</p>
+                <>
+                  <p className="saved-empty">{t.savedEmpty}</p>
+                  <div className="latest-record latest-record--demo">
+                    <span className="saved-label">{m.exampleOnly}</span>
+                    <strong>{DEMO_RECORD.employer}</strong>
+                    <span className="record-amount">{formatRupees(DEMO_RECORD.pendingAmount)}</span>
+                    <span className="record-date">{DEMO_RECORD.daysWorked} {t.workDays} · {t.dailyWage}: {formatRupees(DEMO_RECORD.dailyWage)}</span>
+                    <button className="text-button" type="button" onClick={loadDemo}>
+                      {m.loadExample}<Icon name="arrow" size={16} />
+                    </button>
+                  </div>
+                </>
               ) : (
                 <div className="latest-record">
                   <span className="saved-label">{t.latest}</span>
