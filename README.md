@@ -17,6 +17,19 @@ The app is browser-only: no account, backend, paid API, government integration, 
 - **Connectivity and errors:** shows offline status, preserves already saved local records, explains microphone permission errors, and keeps text entry available if voice features are missing.
 - **Demo:** **Try Demo** fills sample details for the complete wage-review and complaint flow. A clearly marked fictional example is also shown in the saved-records area when no real records exist. The example is bundled with the app, is not saved to localStorage, and can be loaded to preview the wage calculation and draft.
 
+## Project demo video
+
+The recorded walkthrough below demonstrates the running application and its wage-support flow. The MP4 is stored at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4) (about 46 MiB, 6 minutes 7 seconds).
+
+<video controls width="100%" preload="metadata">
+  <source src="https://raw.githubusercontent.com/Harish13052005/kaamsaathi/main/demo/kaamsaathi-demo.mp4" type="video/mp4">
+  Your browser does not support embedded video.
+</video>
+
+[Open or download the demo video](https://github.com/Harish13052005/kaamsaathi/blob/main/demo/kaamsaathi-demo.mp4?raw=1).
+
+The recording is committed as a project asset so the demo is available with the source. Review it for private or identifying information before publishing the repository.
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+ and npm for local development.
@@ -61,6 +74,12 @@ The launcher prints the local URL and any detected LAN URLs before starting Dock
 
 ```sh
 docker compose up --build
+```
+
+If PowerShell blocks the script because of the machine's execution policy, run it for this session with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
 Remove the stopped container with:
@@ -119,6 +138,8 @@ For ₹600 per day, 15 days, and ₹0 received, the balance is **₹9,000**. Cor
 ## Voice, network, and privacy limitations
 
 Speech recognition uses the browser Web Speech API. Browser support and recognition quality vary; recognition often needs an internet connection and microphone permission, and typically requires HTTPS or `localhost`. The app requests `te-IN`, `hi-IN`, or `en-IN`, but accents and mixed-language speech may be recognised imperfectly. The visible transcript and text fields let the worker correct recognition errors. Amounts are not automatically submitted. Speech synthesis is used only when the browser has a suitable voice installed; otherwise, the same prompts remain visible on screen.
+
+The app itself can be opened from another device over the private LAN using the printed HTTP URL. However, browsers may block microphone access and speech recognition on a plain-HTTP LAN address because it is not a secure context. Test voice features on `localhost` or serve the app over HTTPS; text entry remains available on the LAN URL.
 
 When offline, saved records remain available in the current browser profile, but recognition and other network-dependent browser speech services may not work. Browser site-data clearing removes local records. Avoid entering sensitive details on a shared device unless you are comfortable with its local storage.
 
