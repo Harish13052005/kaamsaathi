@@ -2,7 +2,6 @@
 
 KAAMSAATHI is a mobile-first worker-support prototype for India's informal workforce. Its primary journey helps a worker explain an unpaid-wage problem, collect work and payment details one question at a time, confirm the wage calculation, and prepare a complaint draft for their own review.
 
-The app is browser-only: no account, backend, paid API, government integration, or automatic complaint submission. Complaint drafts are not legal advice and are never sent for the worker.
 
 ## What it can do
 
@@ -19,7 +18,7 @@ The app is browser-only: no account, backend, paid API, government integration, 
 
 ## Project demo video
 
-The recorded walkthrough below demonstrates the running application and its wage-support flow. The MP4 is stored at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4) (about 46 MiB, 6 minutes 7 seconds).
+The recorded walkthrough below demonstrates the running application and its wage-support flow. The MP4 is stored at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4)
 
 <video controls width="100%" preload="metadata">
   <source src="https://raw.githubusercontent.com/Harish13052005/kaamsaathi/main/demo/kaamsaathi-demo.mp4" type="video/mp4">
@@ -28,7 +27,6 @@ The recorded walkthrough below demonstrates the running application and its wage
 
 [Open or download the demo video](https://github.com/Harish13052005/kaamsaathi/blob/main/demo/kaamsaathi-demo.mp4?raw=1).
 
-The recording is committed as a project asset so the demo is available with the source. Review it for private or identifying information before publishing the repository.
 
 ## Requirements
 
@@ -144,7 +142,3 @@ The app itself can be opened from another device over the private LAN using the 
 When offline, saved records remain available in the current browser profile, but recognition and other network-dependent browser speech services may not work. Browser site-data clearing removes local records. Avoid entering sensitive details on a shared device unless you are comfortable with its local storage.
 
 The scheme directory is a **small sample**, not a comprehensive or live eligibility service. PM-SYM information points to [maandhan.in](https://maandhan.in/); construction-worker welfare rules and benefits vary by state. Verify current requirements at the linked source and with the relevant local authority before acting.
-
-## Screenshots
-
-Add current screenshots here when available.
