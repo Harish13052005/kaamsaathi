@@ -19,16 +19,13 @@ The app is browser-only: no account, backend, paid API, government integration, 
 
 ## Project demo video
 
-The recorded walkthrough below demonstrates the running application and its wage-support flow. The MP4 is stored at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4) (about 46 MiB, 6 minutes 7 seconds).
+Watch the recorded walkthrough of the running application and wage-support flow on YouTube:
 
-<video controls width="100%" preload="metadata">
-  <source src="https://raw.githubusercontent.com/Harish13052005/kaamsaathi/main/demo/kaamsaathi-demo.mp4" type="video/mp4">
-  Your browser does not support embedded video.
-</video>
+[![Watch the KAAMSAATHI project demo on YouTube](https://img.youtube.com/vi/wIyscYUF_p8/hqdefault.jpg)](https://youtu.be/wIyscYUF_p8)
 
-[Open or download the demo video](https://github.com/Harish13052005/kaamsaathi/blob/main/demo/kaamsaathi-demo.mp4?raw=1).
+If the preview image does not load, [open the KAAMSAATHI demo on YouTube](https://youtu.be/wIyscYUF_p8).
 
-The recording is committed as a project asset so the demo is available with the source. Review it for private or identifying information before publishing the repository.
+The original MP4 is also included at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4) (about 46 MiB, 6 minutes 7 seconds). Review the recording for private or identifying information before publishing the repository.
 
 ## Requirements
 
