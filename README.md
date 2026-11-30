@@ -18,13 +18,9 @@ KAAMSAATHI is a mobile-first worker-support prototype for India's informal workf
 
 ## Project demo video
 
-The recorded walkthrough below demonstrates the running application and its wage-support flow. The MP4 is stored at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4) (about 46 MiB, 6 minutes 7 seconds).
+The recorded walkthrough below demonstrates the running application and its wage-support flow. The MP4 is stored at [`demo/kaamsaathi-demo.mp4`](demo/kaamsaathi-demo.mp4)
 
 [![Watch the KAAMSAATHI project demo on YouTube](https://img.youtube.com/vi/pnuKd09lz6E/hqdefault.jpg)](https://youtu.be/pnuKd09lz6E)
-
-If the preview image does not load, [open the KAAMSAATHI demo on YouTube](https://youtu.be/pnuKd09lz6E).
-
-The recording is committed as a project asset so the demo is available with the source. Review it for private or identifying information before publishing the repository.
 
 ## Requirements
 
